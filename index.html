@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en-IN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#fff8f0" />
+    <script>
+      const systemDark = matchMedia('(prefers-color-scheme: dark)').matches
+      let savedTheme
+      try { savedTheme = localStorage.getItem('sidequest-theme') } catch { /* Storage can be blocked. */ }
+      const theme = savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : systemDark ? 'dark' : 'light'
+      document.documentElement.dataset.theme = theme
+      if (theme === 'dark') document.querySelector('meta[name="theme-color"]').content = '#171021'
+    </script>
+    <meta name="description" content="Try hands-on experiences, learn real-world skills, and meet new people with Sidequest Socials." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Sidequest Socials — Your weekends need a side quest" />
+    <meta property="og:description" content="Try hands-on experiences, learn real-world skills, and meet new people with Sidequest Socials." />
+    <meta property="og:image" content="/brand-share.webp" />
+    <meta property="og:image:alt" content="Sidequest Socials logo and ghost mascot" />
+    <link rel="icon" href="/mascot-icon.webp" />
+    <title>Sidequest Socials — Your weekends need a side quest</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
