@@ -24,12 +24,13 @@ export interface Quest {
   date?: string
   duration: string
   price: string
-  coverImage?: { src: string; srcSet?: string; alt: string; caption?: string }
+  coverImage?: { src: string; srcSet?: string; alt: string }
   gallery: { src: string; alt: string }[]
   inclusions: string[]
   learningOutcomes: string[]
   activities: string[]
   capacity?: number
+  booking?: { pricePaise: number; startsAt: string; maxPerBooking?: number }
   bookingUrl?: string
   directionsUrl?: string
   safetyNotes?: string
@@ -49,6 +50,24 @@ export function bookingLink(quest: Quest) {
   return quest.status === 'confirmed' ? httpsUrl(quest.bookingUrl) : undefined
 }
 
+export function managedBooking(quest: Quest) {
+  if (quest.status !== 'confirmed' || !quest.booking || !quest.location.venue || !quest.capacity) return
+  const { pricePaise, startsAt, maxPerBooking = quest.capacity } = quest.booking
+  if (!Number.isSafeInteger(pricePaise) || pricePaise < 100 || !Number.isSafeInteger(quest.capacity) ||
+      !Number.isSafeInteger(maxPerBooking) || maxPerBooking < 1 || maxPerBooking > quest.capacity ||
+      !Number.isSafeInteger(pricePaise * maxPerBooking) || pricePaise * maxPerBooking > 2_147_483_647 ||
+      !/(?:Z|[+-]\d\d:\d\d)$/.test(startsAt) || !(Date.parse(startsAt) > Date.now())) return
+  return { pricePaise, startsAt, maxPerBooking, capacity: quest.capacity }
+}
+
+const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2 })
+export const formatPaise = (amount: number) => rupees.format(amount / 100)
+
+export function questPrice(quest: Quest) {
+  const booking = managedBooking(quest)
+  return booking ? formatPaise(booking.pricePaise) : quest.price
+}
+
 export const quests: Quest[] = [{
   id: '001',
   slug: 'build-something-irl',
@@ -65,14 +84,13 @@ export const quests: Quest[] = [{
     src: '/quest-001-woodworking.webp',
     srcSet: '/quest-001-woodworking.webp 1000w, /quest-001-woodworking-large.webp 1536w',
     alt: 'Hands smoothing a clamped pine board with a sanding block',
-    caption: 'Illustrative image',
   },
   gallery: [],
   inclusions: [],
   learningOutcomes: ['Get familiar with basic woodworking tools', 'Practise measuring and marking', 'Build confidence working with wood'],
   activities: ['Start with a guided introduction to basic tools', 'Work through a simple build at a beginner-friendly pace'],
-  bookingUrl: import.meta.env.VITE_QUEST_001_BOOKING_URL,
+  bookingUrl: import.meta.env?.VITE_QUEST_001_BOOKING_URL,
 }]
 
-export const instagram = httpsUrl(import.meta.env.VITE_INSTAGRAM_URL) ?? 'https://www.instagram.com/sidequestsocials.in/'
-export const contact = import.meta.env.VITE_CONTACT_EMAIL?.trim()
+export const instagram = httpsUrl(import.meta.env?.VITE_INSTAGRAM_URL) ?? 'https://www.instagram.com/sidequestafterhrs?jplx=MXB2bWdmc3I5eHJreg=='
+export const contact = import.meta.env?.VITE_CONTACT_EMAIL?.trim() || 'letsdosidequest@gmail.com'

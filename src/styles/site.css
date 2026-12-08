@@ -42,7 +42,7 @@
 [data-theme="dark"] :is(.button.primary, .status.confirmed, .skip-link) { color: var(--brand-ink); }
 [data-theme="dark"] .button.dark:hover { background: #6030a6; color: var(--brand-cream); }
 [data-theme="dark"] .button.outline:hover { background: #3d2a50; }
-[data-theme="dark"] :is(.quest-card, .step, .booking-panel, .quest-filters, .faq-help) { background: #271a36; }
+[data-theme="dark"] :is(.quest-card, .step, .booking-panel, .quest-filters, .faq-help, .contact-card) { background: #271a36; }
 [data-theme="dark"] .step:nth-child(2) { background: #352039; }
 [data-theme="dark"] .step:nth-child(3) { background: #39262d; }
 [data-theme="dark"] .status.draft { background: #473059; }
@@ -54,7 +54,7 @@ button, select { cursor: pointer; }
 a { text-underline-offset: .22em; }
 :focus-visible { outline: 3px solid var(--violet); outline-offset: 4px; }
 main:focus, section[tabindex]:focus, :is(h1, h2)[tabindex="-1"]:focus { outline: none; }
-::selection { color: var(--ink); background: var(--lime); }
+::selection { color: var(--brand-ink); background: var(--lime); }
 .shell { width: min(100% - 40px, 1264px); margin-inline: auto; }
 .section { padding-block: clamp(52px, 8vw, 108px); }
 .eyebrow { display: flex; align-items: center; gap: 8px; font-size: .75rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
@@ -279,6 +279,8 @@ h3 { font-size: clamp(1.65rem, 3vw, 2.6rem); }
 .search-box svg { flex-shrink: 0; }
 .search-box, .quest-filters select { min-height: 45px; background: var(--cream); border: 1px solid #a897b4; border-radius: 10px; }
 .search-box input { min-width: 0; width: 100%; min-height: 42px; }
+.search-box:focus-within, .quest-filters select:focus { outline: 2px solid var(--violet); outline-offset: -2px; }
+.search-box input:focus-visible { outline: none; }
 .quest-filters select { padding: 0 9px; }
 .result-count { margin: 16px 0 8px; color: var(--muted); }
 .empty-state { display: grid; justify-items: center; text-align: center; gap: 12px; padding: 25px; border: 1px dashed var(--line); border-radius: 20px; }
@@ -301,13 +303,24 @@ h3 { font-size: clamp(1.65rem, 3vw, 2.6rem); }
 .guide-actions { margin-top: 24px; }
 .detail-hero, .detail-grid { display: grid; gap: 24px; }
 .detail-hero .quest-cover { overflow: hidden; border-radius: 22px; border: 1.5px solid var(--ink); }
-.detail-cover-caption { margin-top: 6px; color: var(--muted); font-size: .8rem; }
 .detail-grid { margin-top: 35px; }
 .detail-copy h2 { font-size: clamp(1.65rem, 4vw, 2.75rem); margin: 20px 0 8px; }
 .detail-copy ul { list-style: disc; padding-left: 22px; }
 .booking-panel { padding: 22px; height: fit-content; display: grid; gap: 9px; background: #eee0ff; border: 1.5px solid var(--ink); border-radius: 22px; }
 .booking-panel h2 { font-size: clamp(2rem, 4vw, 3rem); }
 .booking-panel p { display: flex; align-items: center; gap: 6px; }
+.guest-form { display: grid; gap: 14px; max-width: 550px; padding: clamp(18px, 4vw, 28px); border: 1px solid var(--line); border-radius: 22px; }
+.guest-form h2 { font-size: 2rem; }
+.guest-form label { display: grid; gap: 6px; font-weight: 700; }
+.guest-form input { width: 100%; min-height: 45px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--cream); }
+.guest-form .button:disabled, .booking-admin-actions .button:disabled { opacity: .72; cursor: wait; }
+.booking-policy a { text-decoration: underline; }
+.booking-reference { display: block; overflow-wrap: anywhere; }
+.booking-admin-actions { margin: 20px 0; }
+.booking-admin-table { overflow-x: auto; margin-bottom: 18px; border: 1px solid var(--line); border-radius: 16px; }
+.booking-admin-table table { width: 100%; border-collapse: collapse; text-align: left; }
+.booking-admin-table :is(th, td) { padding: 12px; border-bottom: 1px solid var(--line); }
+.booking-admin-table small { display: block; color: var(--muted); }
 .gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 16px; }
 .gallery img { border-radius: 14px; }
 .about-hero { display: grid; align-items: center; gap: 36px; }
@@ -347,6 +360,16 @@ h3 { font-size: clamp(1.65rem, 3vw, 2.6rem); }
 .faq-help { align-self: start; display: grid; justify-items: center; gap: 16px; padding: clamp(19px, 3.4vw, 34px); border: 1px solid var(--line); border-radius: 24px; background: #eee0ff; text-align: center; }
 .faq-help h2 { font-size: clamp(1.8rem, 3.3vw, 2.7rem); }
 .faq-help-art { display: block; width: min(100%, 200px); }
+.contact-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 14px; max-width: 850px; margin: 26px 0; }
+.contact-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: clamp(10px, 2vw, 18px); height: 100%; padding: clamp(14px, 2.6vw, 23px); border: 1px solid var(--line); border-radius: 21px; background: #f1e5ff; }
+.contact-card:hover { border-color: var(--violet); }
+.contact-card:hover strong { text-decoration: underline; }
+.contact-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--lime); color: var(--brand-ink); }
+.contact-options li:nth-child(2) .contact-icon { background: var(--orange); }
+.contact-card-copy { display: grid; gap: 4px; overflow-wrap: anywhere; }
+.contact-card-copy strong { font: 800 clamp(1.12rem, 2.5vw, 1.5rem)/1.15 var(--display); }
+.contact-card-copy > span { color: var(--muted); font-size: .9rem; }
+.contact-card > svg { color: var(--violet); }
 .not-found { display: grid; justify-items: center; text-align: center; gap: 10px; }
 .not-found .mascot { width: 140px; }
 .not-found .button-row { justify-content: center; }

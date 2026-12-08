@@ -53,7 +53,7 @@ export function Footer() {
           <h2 id="footer-support">Support</h2>
           <ul>
             <li><Link to="/faq">FAQs</Link></li>
-            <li><a href={instagram}>Contact Us</a></li>
+            <li><NavLink to="/contact">Contact Us</NavLink></li>
             <li><Link to="/terms">Terms of Service</Link></li>
             <li><Link to="/privacy">Privacy Policy</Link></li>
             <li><Link to="/refund">Refund Policy</Link></li>
@@ -63,7 +63,7 @@ export function Footer() {
           <h2>Connect</h2>
           <div className="footer-socials">
             <a href={instagram} aria-label="Sidequest Socials on Instagram"><Instagram size={19} aria-hidden="true" /></a>
-            {contact && <a href={`mailto:${contact}`} aria-label="Email Sidequest Socials"><Mail size={19} aria-hidden="true" /></a>}
+            <a href={`mailto:${contact}`} aria-label="Email Sidequest Socials"><Mail size={19} aria-hidden="true" /></a>
           </div>
         </div>
       </div>

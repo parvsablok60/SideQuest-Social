@@ -2,7 +2,7 @@ import { Clock, MapPin } from 'lucide-react'
 import { useLocation, useParams } from 'react-router-dom'
 import { PageBackLink } from '../components/PageBackLink'
 import { BookingCTA, QuestCover, QuestStatus } from '../components/Quests'
-import { formatQuestLocation, httpsUrl, quests } from '../data/quests'
+import { formatQuestLocation, httpsUrl, questPrice, quests } from '../data/quests'
 import { NotFound } from './Info'
 
 export function QuestDetail() {
@@ -17,10 +17,7 @@ export function QuestDetail() {
     <PageBackLink to={{ pathname: '/quests', search: listSearch }}>Back to quests</PageBackLink>
     <div className="detail-hero">
       <div><p className="eyebrow">Quest #{quest.questNumber} / {quest.category}</p><h1>{quest.title}</h1><p className="page-lede">{quest.fullDescription}</p><QuestStatus quest={quest} /></div>
-      <div>
-        <QuestCover quest={quest} />
-        {quest.coverImage?.caption && <p className="detail-cover-caption">{quest.coverImage.caption}</p>}
-      </div>
+      <QuestCover quest={quest} />
     </div>
     <div className="detail-grid">
       <div className="detail-copy">
@@ -33,7 +30,7 @@ export function QuestDetail() {
       </div>
       <aside className="booking-panel" aria-label="Quest booking">
         <QuestStatus quest={quest} />
-        <h2>{quest.price}</h2><p>{quest.status === 'draft' ? 'Indicative ticket range' : 'Ticket price'}</p>
+        <h2>{questPrice(quest)}</h2><p>{quest.status === 'draft' ? 'Indicative ticket range' : 'Ticket price'}</p>
         <p><MapPin size={17} /> {formatQuestLocation(quest.location)}{quest.status === 'draft' ? ' (planned)' : ''}</p>
         <p><Clock size={17} /> {quest.duration}</p><p>{quest.date ?? 'Date to be announced'}</p>
         {directions && <a className="text-link" href={directions}>Venue directions</a>}

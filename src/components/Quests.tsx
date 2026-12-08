@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { ArrowUpRight, CalendarDays, Clock, MapPin, Search, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { bookingLink, categories, formatQuestLocation, type Quest } from '../data/quests'
+import { bookingLink, categories, formatQuestLocation, managedBooking, questPrice, type Quest } from '../data/quests'
 import { MascotSticker, PrimaryButton } from './Brand'
 
 export function QuestCover({ quest }: { quest: Quest }) {
@@ -44,7 +44,7 @@ export function QuestCard({ quest, listSearch }: { quest: Quest; listSearch?: st
         <li><Clock size={17} />{quest.duration}</li>
         <li><CalendarDays size={17} />{quest.date ?? 'Date to be announced'}</li>
       </ul>
-      <div className="quest-card-bottom"><div><small>{quest.status === 'draft' ? 'Indicative ticket range' : 'Ticket price'}</small><strong>{quest.price}</strong></div>
+      <div className="quest-card-bottom"><div><small>{quest.status === 'draft' ? 'Indicative ticket range' : 'Ticket price'}</small><strong>{questPrice(quest)}</strong></div>
         <span id={detailsId} className="card-action">Quest details <ArrowUpRight size={20} aria-hidden="true" /></span>
       </div>
     </div>
@@ -52,6 +52,7 @@ export function QuestCard({ quest, listSearch }: { quest: Quest; listSearch?: st
 }
 
 export function BookingCTA({ quest }: { quest: Quest }) {
+  if (managedBooking(quest)) return <PrimaryButton to={`/quests/${quest.slug}/book`}>Book this quest</PrimaryButton>
   const url = bookingLink(quest)
   if (url) return <a className="button primary" href={url}>Book this quest <ArrowUpRight size={19} /></a>
   return <><p>{quest.status === 'draft' ? 'Bookings will open after the quest is confirmed.' : 'The booking link is coming soon.'}</p><PrimaryButton to="/#updates">Get Updates</PrimaryButton></>

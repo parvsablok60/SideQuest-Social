@@ -21,7 +21,7 @@ test('landing cards and guide links lead to dedicated pages with clear routes ho
   await expect(questCover.getByText('Illustrative image')).toHaveCount(0)
   await questCover.click()
   await expect(page).toHaveURL(/\/quests\/build-something-irl$/)
-  await expect(main.getByText('Illustrative image', { exact: true })).toBeVisible()
+  await expect(main.getByText('Illustrative image', { exact: true })).toHaveCount(0)
   await expect(main.getByRole('heading', { level: 1 })).toBeFocused()
   await expect(nav.getByRole('link', { name: 'Explore Quests' })).toHaveAttribute('aria-current', 'page')
   await main.getByRole('link', { name: 'Back to quests' }).click()
@@ -47,14 +47,33 @@ test('landing cards and guide links lead to dedicated pages with clear routes ho
   await expect.poll(() => faqMascot.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect.poll(currentFaqImage).toMatch(/\/mascot-faq-reading-still\.webp$/)
-  await expect(faqHelp.getByRole('link', { name: 'Message us on Instagram' })).toHaveAttribute('href', /^https:\/\//)
+  await faqHelp.getByRole('link', { name: 'Contact Us' }).click()
+  await expect(page).toHaveURL(/\/contact$/)
+  await expect(main.getByRole('heading', { name: 'Contact Us', level: 1 })).toBeFocused()
+  await expect(page).toHaveTitle('Contact Us | Sidequest Socials')
+  const contactHref = await main.getByRole('link', { name: /^Email us/ }).getAttribute('href')
+  expect(contactHref).toMatch(/^mailto:.+@.+$/)
+  const instagramHref = await main.getByRole('link', { name: 'Message us on Instagram' }).getAttribute('href')
+  expect(instagramHref).toMatch(/^https:\/\//)
+  await main.getByRole('link', { name: 'Read the FAQs' }).click()
+  await expect(page).toHaveURL(/\/faq$/)
+  await page.goBack()
+  await expect(page).toHaveURL(/\/contact$/)
+  await page.goBack()
+  await expect(page).toHaveURL(/\/faq$/)
   await page.goBack()
   await expect(page).toHaveURL(/\/how-it-works#show-up$/)
 
   const footer = page.getByRole('contentinfo')
   const instagram = footer.getByRole('link', { name: 'Sidequest Socials on Instagram' })
   const support = footer.getByRole('navigation', { name: 'Support' })
-  await expect(support.getByRole('link', { name: 'Contact Us' })).toHaveAttribute('href', (await instagram.getAttribute('href')) ?? '')
+  await expect(support.locator('a[href^="mailto:"]')).toHaveCount(0)
+  await expect(instagram).toHaveAttribute('href', instagramHref ?? '')
+  await support.getByRole('link', { name: 'Contact Us' }).click()
+  await expect(page).toHaveURL(/\/contact$/)
+  await expect(support.getByRole('link', { name: 'Contact Us' })).toHaveAttribute('aria-current', 'page')
+  await main.getByRole('link', { name: 'Back to home' }).click()
+  await expect(page).toHaveURL(/\/$/)
   await support.getByRole('link', { name: 'FAQs' }).click()
   await expect(page).toHaveURL(/\/faq$/)
   await footer.getByRole('link', { name: 'About Us' }).click()
@@ -100,6 +119,20 @@ test('walking mascot animates in view and has a reduced-motion still', async ({ 
   await expect.poll(() => mascot.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
 })
 
+test('draft checkout is closed and the booking status page reads the backend', async ({ page }) => {
+  await page.goto('/quests/build-something-irl/book')
+  await expect(page.getByRole('heading', { name: 'Bookings are coming.' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Continue to Razorpay' })).toHaveCount(0)
+  const token = '12995721-9682-42b3-b812-1206c01899ca'
+  await page.route(`**/api/bookings/${token}`, route => route.fulfill({ json: {
+    id: 'test-booking', status: 'confirmed', quest: 'build-something-irl', title: 'Test quest',
+    startsAt: '2030-01-01T12:00:00Z', venue: 'Test venue', quantity: 2, amount: 20000, checkoutUrl: null,
+  } }))
+  await page.goto(`/bookings/${token}`)
+  await expect(page.getByRole('heading', { name: 'You’re booked.' })).toBeVisible()
+  await expect(page.getByText('test-booking')).toBeVisible()
+})
+
 test('category strip fills a wide viewport and respects reduced motion', async ({ page }) => {
   await page.setViewportSize({ width: 3440, height: 1050 })
   await page.goto('/')
@@ -129,6 +162,11 @@ test('theme follows the device until changed and remembers a choice', async ({ p
   const headerBrand = page.getByRole('banner').getByRole('link', { name: 'Sidequest Socials home' })
   const wordmark = headerBrand.locator('.brand-wordmark')
   await expect(root).toHaveAttribute('data-theme', 'dark')
+  const selection = await page.locator('.hero-lede').evaluate(element => {
+    const { color, backgroundColor } = getComputedStyle(element, '::selection')
+    return { color, backgroundColor }
+  })
+  expect(selection).toEqual({ color: 'rgb(27, 16, 48)', backgroundColor: 'rgb(217, 255, 105)' })
   await expect(headerBrand).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await expect(wordmark).toHaveCSS('background-image', /wordmark-dark\.webp/)
   const lightButton = page.getByRole('button', { name: 'Switch to light theme' })
@@ -144,6 +182,17 @@ test('theme follows the device until changed and remembers a choice', async ({ p
   await expect(root).toHaveAttribute('data-theme', 'dark')
   await expect(root).toHaveCSS('background-color', 'rgb(23, 16, 33)')
   await expect(page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('link', { name: 'Explore Quests' })).toHaveCSS('text-decoration-color', 'rgb(255, 154, 69)')
+  const search = page.getByRole('searchbox')
+  await search.focus()
+  await expect(search).toHaveCSS('outline-style', 'none')
+  await expect(page.locator('.search-box')).toHaveCSS('outline-offset', '-2px')
+  await expect(page.locator('.search-box')).toHaveCSS('outline-color', 'rgb(209, 173, 255)')
+  for (const label of ['Category', 'Status']) {
+    const dropdown = page.getByRole('combobox', { name: label })
+    await dropdown.focus()
+    await expect(dropdown).toHaveCSS('outline-offset', '-2px')
+    await expect(dropdown).toHaveCSS('outline-color', 'rgb(209, 173, 255)')
+  }
 })
 
 test.describe('high-density screens', () => {
@@ -164,7 +213,7 @@ test.describe('high-density screens', () => {
 for (const width of [320, 360, 390, 430, 768, 1024, 1440, 3440]) {
   test(`layout fits at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 950 })
-    for (const path of ['/', '/quests', '/quests/build-something-irl', '/how-it-works', '/about', '/faq', '/privacy']) {
+    for (const path of ['/', '/quests', '/quests/build-something-irl', '/how-it-works', '/about', '/faq', '/contact', '/privacy']) {
       await page.goto(path)
       await page.evaluate(() => document.fonts.ready)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()

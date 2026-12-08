@@ -1,8 +1,8 @@
-import { Instagram } from 'lucide-react'
+import { ArrowUpRight, Instagram, Mail } from 'lucide-react'
 import { FAQMascot, MascotIllustration, PrimaryButton } from '../components/Brand'
 import { FAQAccordion } from '../components/FAQAccordion'
 import { PageBackLink } from '../components/PageBackLink'
-import { instagram } from '../data/quests'
+import { contact, instagram } from '../data/quests'
 
 export const policies = {
   privacy: ['Privacy Policy', 'We’re preparing details about what information we collect, how we use it, and who to contact with privacy questions.'],
@@ -22,9 +22,34 @@ export function FAQPage() {
       <aside className="faq-help" aria-labelledby="faq-help-title">
         <FAQMascot />
         <h2 id="faq-help-title">Still got a question?</h2>
-        <a className="button primary" href={instagram}><Instagram size={18} aria-hidden="true" /> Message us on Instagram</a>
+        <PrimaryButton to="/contact">Contact Us</PrimaryButton>
       </aside>
     </div>
+  </section>
+}
+
+export function ContactPage() {
+  return <section className="section shell page contact-page">
+    <PageBackLink />
+    <h1>Contact <em>Us</em></h1>
+    <p className="page-lede">Have a question about a quest, need help with a booking, or want to work together? Drop us a line.</p>
+    <ul className="contact-options" aria-label="Ways to reach us">
+      <li>
+        <a className="contact-card" href={`mailto:${contact}`}>
+          <span className="contact-icon"><Mail size={24} aria-hidden="true" /></span>
+          <span className="contact-card-copy"><strong>Email us</strong><span>{contact}</span></span>
+          <ArrowUpRight size={20} aria-hidden="true" />
+        </a>
+      </li>
+      <li>
+        <a className="contact-card" href={instagram}>
+          <span className="contact-icon"><Instagram size={24} aria-hidden="true" /></span>
+          <span className="contact-card-copy"><strong>Message us on Instagram</strong></span>
+          <ArrowUpRight size={20} aria-hidden="true" />
+        </a>
+      </li>
+    </ul>
+    <PrimaryButton to="/faq" variant="outline">Read the FAQs</PrimaryButton>
   </section>
 }
 
