@@ -67,7 +67,7 @@ await sharp(reference).resize({ width: 1200, withoutEnlargement: true }).webp({ 
 
 const walkCycle = 'Animated Ghost Backpacker Walk Cycle-6.gif'
 await sharp(walkCycle, { animated: true }).resize(336)
-  .webp({ quality: 88, alphaQuality: 100, loop: 3 })
+  .webp({ quality: 88, alphaQuality: 100, loop: 0 })
   .toFile('public/mascot-walk.webp')
 await sharp(walkCycle).resize(336)
   .webp({ quality: 88, alphaQuality: 100 })

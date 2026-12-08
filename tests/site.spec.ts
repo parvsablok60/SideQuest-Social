@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import sharp from 'sharp'
 
 test('landing cards and guide links lead to dedicated pages with clear routes home', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -107,16 +108,39 @@ test('dark hero signpost links work on mobile and desktop', async ({ page }) => 
   }
 })
 
-test('walking mascot animates in view and has a reduced-motion still', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto('/')
-  const mascot = page.locator('.walking-mascot img')
-  await mascot.scrollIntoViewIfNeeded()
-  const currentImage = () => mascot.evaluate((img: HTMLImageElement) => img.currentSrc)
-  await expect.poll(currentImage).toMatch(/\/mascot-walk-still\.webp$/)
-  await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await expect.poll(currentImage).toMatch(/\/mascot-walk\.webp$/)
-  await expect.poll(() => mascot.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+test('walking and FAQ mascots loop after scrolling and respect reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 650 })
+  const animations = [
+    { path: '/', selector: '.walking-mascot img', name: 'walk' },
+    { path: '/faq', selector: '.faq-help-art img', name: 'faq-reading' },
+  ]
+
+  for (const { path, selector, name } of animations) {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto(path)
+    const mascot = page.locator(selector)
+    await mascot.scrollIntoViewIfNeeded()
+    const currentImage = () => mascot.evaluate((img: HTMLImageElement) => img.currentSrc)
+    const still = new URL(`/mascot-${name}-still.webp`, page.url()).href
+    const animation = new URL(`/mascot-${name}.webp`, page.url()).href
+    await expect.poll(currentImage).toBe(still)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await expect.poll(currentImage).toBe(animation)
+    await expect.poll(() => mascot.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+
+    const response = await page.request.get(animation)
+    await expect(response).toBeOK()
+    const { pages, loop } = await sharp(await response.body()).metadata()
+    expect(pages).toBeGreaterThan(1)
+    expect(loop).toBe(0)
+
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect(mascot).not.toBeInViewport()
+    await expect.poll(currentImage).toBe(animation)
+    await mascot.scrollIntoViewIfNeeded()
+    await expect(mascot).toBeInViewport({ ratio: 0.65 })
+    await expect.poll(currentImage).toBe(animation)
+  }
 })
 
 test('draft checkout is closed and the booking status page reads the backend', async ({ page }) => {
