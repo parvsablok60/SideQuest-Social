@@ -157,7 +157,7 @@ test('unscheduled quests show the form and the booking status page reads the bac
   await expect(form.getByText('₹3,897', { exact: true })).toBeVisible()
   await form.getByRole('button', { name: 'Remove companion' }).click()
   await expect(form.getByText('₹2,598', { exact: true })).toBeVisible()
-  await expect(form.getByRole('button', { name: 'Pay for tickets' })).toBeDisabled()
+  await expect(form.getByRole('button', { name: 'Proceed Booking' })).toBeDisabled()
   const token = '12995721-9682-42b3-b812-1206c01899ca'
   await page.route(`**/api/bookings/${token}`, route => route.fulfill({ json: {
     id: 'test-booking', status: 'confirmed', quest: 'build-something-irl', title: 'Test quest',
