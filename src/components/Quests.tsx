@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { ArrowUpRight, CalendarDays, Clock, MapPin, Search, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { bookingLink, categories, formatQuestLocation, managedBooking, questPrice, type Quest } from '../data/quests'
+import { bookingLink, categories, formatQuestLocation, questPrice, type Quest } from '../data/quests'
 import { MascotSticker, PrimaryButton } from './Brand'
 
 export function QuestCover({ quest }: { quest: Quest }) {
@@ -26,7 +26,7 @@ export function QuestCover({ quest }: { quest: Quest }) {
 }
 
 export function QuestStatus({ quest }: { quest: Quest }) {
-  return <span className={`status ${quest.status}`}><span />{quest.status === 'confirmed' ? 'Confirmed' : 'Coming Soon'}</span>
+  return <span className={`status ${quest.status}`}><span />{quest.status === 'confirmed' ? 'Confirmed' : 'Upcoming'}</span>
 }
 
 export function QuestCard({ quest, listSearch }: { quest: Quest; listSearch?: string }) {
@@ -44,7 +44,7 @@ export function QuestCard({ quest, listSearch }: { quest: Quest; listSearch?: st
         <li><Clock size={17} />{quest.duration}</li>
         <li><CalendarDays size={17} />{quest.date ?? 'Date to be announced'}</li>
       </ul>
-      <div className="quest-card-bottom"><div><small>{quest.status === 'draft' ? 'Indicative ticket range' : 'Ticket price'}</small><strong>{questPrice(quest)}</strong></div>
+      <div className="quest-card-bottom"><div><small>Per person</small><strong>{questPrice(quest)}</strong></div>
         <span id={detailsId} className="card-action">Quest details <ArrowUpRight size={20} aria-hidden="true" /></span>
       </div>
     </div>
@@ -52,10 +52,9 @@ export function QuestCard({ quest, listSearch }: { quest: Quest; listSearch?: st
 }
 
 export function BookingCTA({ quest }: { quest: Quest }) {
-  if (managedBooking(quest)) return <PrimaryButton to={`/quests/${quest.slug}/book`}>Book this quest</PrimaryButton>
   const url = bookingLink(quest)
   if (url) return <a className="button primary" href={url}>Book this quest <ArrowUpRight size={19} /></a>
-  return <><p>{quest.status === 'draft' ? 'Bookings will open after the quest is confirmed.' : 'The booking link is coming soon.'}</p><PrimaryButton to="/#updates">Get Updates</PrimaryButton></>
+  return <><p>{quest.status === 'draft' ? 'Bookings will open after the quest is confirmed.' : 'Online bookings are currently unavailable.'}</p><PrimaryButton to="/#updates">Get Updates</PrimaryButton></>
 }
 
 export function QuestFilters({ search, category, status, onChange }: {
@@ -64,7 +63,7 @@ export function QuestFilters({ search, category, status, onChange }: {
   return <form className="quest-filters" role="search" onSubmit={event => event.preventDefault()}>
     <label>Search quests<span className="search-box"><Search size={19} aria-hidden="true" /><input type="search" placeholder="Try woodworking" value={search} onChange={event => onChange('q', event.target.value)} /></span></label>
     <label>Category<select value={category} onChange={event => onChange('category', event.target.value)}><option value="">All categories</option>{categories.map(item => <option key={item}>{item}</option>)}</select></label>
-    <label>Status<select value={status} onChange={event => onChange('status', event.target.value)}><option value="">All statuses</option><option value="confirmed">Upcoming</option><option value="draft">Coming Soon</option></select></label>
+    <label>Status<select value={status} onChange={event => onChange('status', event.target.value)}><option value="">All statuses</option><option value="confirmed">Confirmed</option><option value="draft">Date pending</option></select></label>
   </form>
 }
 

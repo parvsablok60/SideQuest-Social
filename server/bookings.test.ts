@@ -13,6 +13,7 @@ test('guest booking checks capacity, verifies payments, and sends one confirmati
   const pg = new PGlite()
   t.after(() => pg.close())
   await pg.exec(await readFile(new URL('./schema.sql', import.meta.url), 'utf8'))
+  const groupTotal = 259_800
   const links = new Map<string, PaymentLink>()
   let refund = 0
   const gateway: Gateway = {
@@ -27,7 +28,7 @@ test('guest booking checks capacity, verifies payments, and sends one confirmati
       links.set(id, link)
       return link
     },
-    async refundStatus(id) { return { amount: 20000, currency: 'INR', amount_refunded: id === 'pay_test1' ? refund : 0 } },
+    async refundStatus(id) { return { amount: groupTotal, currency: 'INR', amount_refunded: id === 'pay_test1' ? refund : 0 } },
   }
   const event: Quest = {
     ...quests[0],
@@ -35,7 +36,7 @@ test('guest booking checks capacity, verifies payments, and sends one confirmati
     status: 'confirmed',
     location: { city: 'Noida', venue: 'Test venue' },
     capacity: 2,
-    booking: { pricePaise: 10000, startsAt: new Date(Date.now() + 86_400_000).toISOString() },
+    booking: { pricePaise: 129_900, startsAt: new Date(Date.now() + 86_400_000).toISOString() },
   }
   const sent: string[] = []
   const service = bookingService({
@@ -44,6 +45,7 @@ test('guest booking checks capacity, verifies payments, and sends one confirmati
     async send(id, message) {
       assert.equal(message.to, 'guest@example.com')
       assert.match(message.text, /Tickets: 2/)
+      assert.match(message.text, /Total paid: ₹2,598/)
       sent.push(id)
       return 'mock-email'
     },
@@ -55,27 +57,39 @@ test('guest booking checks capacity, verifies payments, and sends one confirmati
   await new Promise<void>(resolve => server.once('listening', resolve))
   t.after(() => new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())))
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
-  const input = { quest: event.slug, token: randomUUID(), name: 'Test Guest', email: 'guest@example.com', quantity: 2 }
+  const phone = '+919876543210'
+  const input = { quest: event.slug, token: randomUUID(), name: 'Test Guest', email: 'guest@example.com', city: ' Noida ', phone: '98765 43210', quantity: 2 }
   const start = (details: object) => fetch(base + '/api/bookings', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(details),
   })
+  assert.equal((await fetch(`${base}/api/quests/${quests[0].slug}/booking`)).status, 404)
+  const availability = await fetch(`${base}/api/quests/${event.slug}/booking`)
+  assert.deepEqual(await availability.json(), { pricePaise: 129_900, maxPerBooking: 2 })
   assert.equal((await start({ ...input, quest: quests[0].slug })).status, 409)
-  const requests = [input, { ...input, token: randomUUID() }]
+  assert.equal((await start({ ...input, city: ' ' })).status, 400)
+  assert.equal((await start({ ...input, phone: '123' })).status, 400)
+  assert.equal((await start({ ...input, phone: undefined })).status, 400)
+  const requests = [{ ...input, amount: 1 }, { ...input, token: randomUUID(), amount: 1 }]
   const attempts = await Promise.all(requests.map(start))
   assert.deepEqual(attempts.map(response => response.status).sort(), [200, 409])
   const winner = attempts.findIndex(response => response.ok)
   const result = await attempts[winner].json()
   const preview = links.get('plink_test1')!
   assert.equal(result.status, 'pending')
-  assert.equal(result.amount, 20000)
+  assert.equal(result.amount, groupTotal)
+  assert.equal(preview.amount, groupTotal)
   assert.equal(preview.reference_id, result.id)
 
-  const { rows: [booking] } = await pg.query<{ access_hash: string }>('SELECT access_hash FROM bookings WHERE id = $1', [result.id])
+  const { rows: [booking] } = await pg.query<{ access_hash: string; customer_phone: string }>('SELECT access_hash, customer_phone FROM bookings WHERE id = $1', [result.id])
   assert.equal(booking.access_hash.length, 64)
-  assert.equal((await start(requests[winner])).status, 200)
+  assert.equal(booking.customer_phone, phone)
+  assert.equal((await start({ ...requests[winner], phone })).status, 200)
+  assert.equal((await start({ ...requests[winner], phone: '+919876543211' })).status, 409)
   const publicStatus = await fetch(`${base}/api/bookings/${requests[winner].token}`).then(response => response.json())
   assert.equal(publicStatus.id, result.id)
   assert.equal(publicStatus.customer_email, undefined)
+  assert.equal(publicStatus.customer_city, undefined)
+  assert.equal(publicStatus.customer_phone, undefined)
   assert.equal(links.size, 1)
   assert.equal(await service.sendConfirmation(), false)
   const webhook = (name: string, payload: object, valid = true) => {
@@ -91,8 +105,8 @@ test('guest booking checks capacity, verifies payments, and sends one confirmati
   assert.equal(await service.sendConfirmation(), false)
 
   preview.status = 'paid'
-  preview.amount_paid = 20000
-  preview.payments = [{ payment_id: 'pay_test1', amount: 20000, status: 'captured' }]
+  preview.amount_paid = groupTotal
+  preview.payments = [{ payment_id: 'pay_test1', amount: groupTotal, status: 'captured' }]
   const deliveries = await Promise.all([webhook('payment_link.paid', payload), webhook('payment_link.paid', payload)])
   assert.deepEqual(deliveries.map(response => response.status), [204, 204])
   await Promise.all([service.sendConfirmation(), service.sendConfirmation()])
@@ -102,7 +116,9 @@ test('guest booking checks capacity, verifies payments, and sends one confirmati
   const admin = () => fetch(base + '/api/admin/bookings', { headers: { Authorization: `Bearer ${adminToken}` } }).then(response => response.json())
   assert.equal((await admin()).bookings[0].status, 'confirmed')
   assert.equal((await admin()).bookings[0].email_status, 'sent')
-  refund = 20000
+  assert.equal((await admin()).bookings[0].customer_city, 'Noida')
+  assert.equal((await admin()).bookings[0].customer_phone, phone)
+  refund = groupTotal
   assert.equal((await webhook('refund.processed', { refund: { entity: { payment_id: 'pay_test1' } } })).status, 204)
   assert.equal((await admin()).bookings[0].status, 'refunded')
 
@@ -114,8 +130,8 @@ test('guest booking checks capacity, verifies payments, and sends one confirmati
   assert.equal((await webhook('payment_link.expired', { payment_link: { entity: { id: nextLink.id, reference_id: nextBooking.id } } })).status, 204)
   assert.equal((await admin()).bookings.find((row: { id: string }) => row.id === nextBooking.id).status, 'expired')
   nextLink.status = 'paid'
-  nextLink.amount_paid = 20000
-  nextLink.payments = [{ payment_id: 'pay_late', amount: 20000, status: 'captured' }]
+  nextLink.amount_paid = groupTotal
+  nextLink.payments = [{ payment_id: 'pay_late', amount: groupTotal, status: 'captured' }]
   assert.equal((await webhook('payment_link.paid', { payment_link: { entity: { id: nextLink.id, reference_id: nextBooking.id } } })).status, 204)
   assert.equal((await admin()).bookings.find((row: { id: string }) => row.id === nextBooking.id).status, 'review')
   assert.equal(await service.sendConfirmation(), false)

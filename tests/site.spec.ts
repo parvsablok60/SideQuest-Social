@@ -13,6 +13,7 @@ test('landing cards and guide links lead to dedicated pages with clear routes ho
 
   const hero = main.getByRole('region', { name: /Your weekends/ })
   await expect(hero.getByRole('link', { name: 'Build Something IRL' })).toHaveAttribute('href', '/quests/build-something-irl')
+  await expect(hero.getByRole('link', { name: 'See the upcoming quest' })).toHaveAttribute('href', '/quests/build-something-irl')
   await expect(hero.getByRole('navigation', { name: 'Adventure signpost' })).toBeHidden()
   await expect(main.getByRole('navigation', { name: 'Ways to get started' }).getByRole('link', { name: 'Meet new people' })).toHaveAttribute('href', '/how-it-works#show-up')
   const questCover = main.locator('.home-quests').getByRole('link', { name: /^Build Something IRL/ }).locator('.quest-cover')
@@ -143,10 +144,20 @@ test('walking and FAQ mascots loop after scrolling and respect reduced motion', 
   }
 })
 
-test('draft checkout is closed and the booking status page reads the backend', async ({ page }) => {
+test('unscheduled quests show the form and the booking status page reads the backend', async ({ page }) => {
   await page.goto('/quests/build-something-irl/book')
-  await expect(page.getByRole('heading', { name: 'Bookings are coming.' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Continue to Razorpay' })).toHaveCount(0)
+  const form = page.getByRole('form', { name: 'Guest booking' })
+  await expect(form.getByLabel('Full name')).toBeEditable()
+  await expect(form.getByLabel('Email address')).toBeEditable()
+  await expect(form.getByLabel('City')).toBeEditable()
+  await expect(form.getByLabel('Phone number')).toBeEditable()
+  await expect(form.getByLabel('Phone number')).toHaveAttribute('required', '')
+  await form.getByRole('button', { name: 'Add companion' }).click()
+  await form.getByRole('button', { name: 'Add companion' }).click()
+  await expect(form.getByText('₹3,897', { exact: true })).toBeVisible()
+  await form.getByRole('button', { name: 'Remove companion' }).click()
+  await expect(form.getByText('₹2,598', { exact: true })).toBeVisible()
+  await expect(form.getByRole('button', { name: 'Pay for tickets' })).toBeDisabled()
   const token = '12995721-9682-42b3-b812-1206c01899ca'
   await page.route(`**/api/bookings/${token}`, route => route.fulfill({ json: {
     id: 'test-booking', status: 'confirmed', quest: 'build-something-irl', title: 'Test quest',
@@ -277,9 +288,10 @@ test('mobile navigation, filters, draft booking and FAQ', async ({ page }) => {
   await expect(page).toHaveURL(/\/quests\?category=Woodworking&status=draft$/)
   await expect(page.getByLabel('Category')).toHaveValue('Woodworking')
   await questCard.click()
-  await expect(page.getByRole('link', { name: 'Book this quest' })).toHaveCount(0)
-  await page.getByRole('link', { name: 'Get Updates' }).click()
-  await expect(page).toHaveURL(/#updates$/)
+  await expect(page.getByRole('link', { name: 'View booking form' })).toHaveCount(0)
+  await expect(page.getByRole('form', { name: 'Guest booking' })).toBeVisible()
+  await expect(page.getByText('Coming Soon', { exact: true })).toHaveCount(0)
+  await page.goto('/#updates')
   await expect(page.getByRole('heading', { name: 'First quests loading...' })).toBeVisible()
   await page.getByText('Can I come alone?', { exact: true }).click()
   await expect(page.getByText(/Solo participants are welcome/)).toBeVisible()

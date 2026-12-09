@@ -25,7 +25,7 @@ export function HeroSection() {
           <p className="eyebrow hero-eyebrow"><Compass size={15} aria-hidden="true" /> The offline weekend club</p>
           <h1 id="home-title">Your weekends<br /> need a <em>side quest.</em></h1>
           <p className="hero-lede">Hands-on experiences, cool people, and weekends worth talking about.</p>
-          <div className="button-row"><PrimaryButton to="/quests">Explore Quests</PrimaryButton><PrimaryButton to="/how-it-works" variant="outline">How it works</PrimaryButton></div>
+          <div className="button-row"><PrimaryButton to={`/quests/${featured.slug}`}>See the upcoming quest</PrimaryButton><PrimaryButton to="/quests" variant="outline">Explore Quests</PrimaryButton></div>
         </div>
         <div className="hero-art">
           <div className="hero-sunset" aria-hidden="true"><span /></div>

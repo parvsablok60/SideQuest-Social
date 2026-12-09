@@ -49,10 +49,20 @@ export function createApp(config?: AppConfig) {
   }
 
   if (config) {
+    app.get('/api/quests/:slug/booking', (req, res) => {
+      const available = config.service.availability(req.params.slug)
+      if (!available) throw new BookingError(404, 'Bookings are not open for this quest.')
+      res.json(available)
+    })
     app.post('/api/bookings', limited, express.json({ limit: '8kb' }), async (req, res) => {
       if (req.get('origin') && req.get('origin') !== config.origin) throw new BookingError(403, 'Checkout must be started on Sidequest Socials.')
       const parsed = bookingInput.safeParse(req.body)
-      if (!parsed.success) throw new BookingError(400, 'Enter a valid name, email, and ticket quantity.')
+      if (!parsed.success) {
+        const phoneError = parsed.error.issues.some(issue => issue.path[0] === 'phone')
+        throw new BookingError(400, phoneError
+          ? 'Enter a 10-digit Indian phone number or include your country code.'
+          : 'Enter a valid name, email, city, and group size.')
+      }
       const result = await config.service.reserve(parsed.data)
       res.status(result.status === 'pending' && !result.checkoutUrl ? 202 : 200).json(result)
     })

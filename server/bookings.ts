@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { formatQuestLocation, managedBooking, type Quest } from '../src/data/quests.ts'
+import { formatPaise, formatQuestLocation, formatQuestStart, managedBooking, type Quest } from '../src/data/quests.ts'
 import type { Database } from './database.ts'
 import { checkoutUrl, type Confirmation, type Gateway, type PaymentLink } from './providers.ts'
 
@@ -17,6 +17,11 @@ export const bookingInput = z.object({
   token: z.uuid(),
   name: z.string().trim().min(2).max(100),
   email: z.email().max(254).transform(value => value.toLowerCase()),
+  city: z.string().trim().min(1).max(100),
+  phone: z.string().trim().max(32).transform(value => {
+    const compact = value.replace(/[ ()-]/g, '')
+    return /^[1-9]\d{9}$/.test(compact) ? `+91${compact}` : compact
+  }).pipe(z.string().regex(/^(?:\+91[1-9]\d{9}|\+(?!91)[1-9]\d{7,14})$/)),
   quantity: z.number().int().positive(),
 })
 
@@ -25,6 +30,8 @@ type Booking = {
   id: string
   customer_email: string
   customer_name: string
+  customer_city: string | null
+  customer_phone: string | null
   quest_slug: string
   quest_title: string
   starts_at: Date
@@ -48,10 +55,20 @@ interface Options {
   send: (id: string, message: Confirmation) => Promise<string>
 }
 
-const holdMinutes = 15
+// Razorpay can require at least 15 minutes remaining when it receives the request.
+const holdMinutes = 20
 const hash = (value: string) => createHash('sha256').update(value).digest('hex')
 
 export function bookingService({ db, gateway, catalog, mode, siteOrigin, testEmail, send }: Options) {
+  function checkout(slug: string) {
+    const quest = catalog.find(item => item.slug === slug)
+    const config = quest && managedBooking(quest)
+    if (!quest || !config) return
+    const expiresAt = new Date(Date.now() + holdMinutes * 60_000)
+    if (expiresAt.getTime() > Date.parse(config.startsAt)) return
+    return { quest, config, expiresAt }
+  }
+
   const byToken = async (token: string) => (await db.query<Booking>(
     'SELECT * FROM bookings WHERE mode = $1 AND access_hash = $2', [mode, hash(token)],
   )).rows[0]
@@ -99,15 +116,13 @@ export function bookingService({ db, gateway, catalog, mode, siteOrigin, testEma
         return
       }
       await sql.query("UPDATE bookings SET status = 'confirmed', provider_link_id = $2 WHERE id = $1", [row.id, link.id])
-      const date = new Intl.DateTimeFormat('en-IN', {
-        dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Kolkata',
-      }).format(new Date(row.starts_at))
       const outbox: Confirmation = {
         to: row.customer_email,
         subject: `${mode === 'test' ? '[TEST] ' : ''}Booking confirmed · ${row.quest_title}`,
         text: [
           `Hi ${row.customer_name}, your Sidequest Socials booking is confirmed!`, '',
-          row.quest_title, date + ' IST', row.venue, `Tickets: ${row.quantity}`,
+          row.quest_title, formatQuestStart(new Date(row.starts_at).toISOString()), row.venue,
+          `Tickets: ${row.quantity}`, `Total paid: ${formatPaise(row.amount)}`,
           `Booking reference: ${row.id}`, '',
           `See the quest page for details: ${siteOrigin}/quests/${row.quest_slug}`,
         ].join('\n'),
@@ -118,12 +133,10 @@ export function bookingService({ db, gateway, catalog, mode, siteOrigin, testEma
 
   async function reserve(input: z.infer<typeof bookingInput>) {
     if (mode === 'test' && input.email !== testEmail) throw new BookingError(400, 'Test bookings use the configured test email.')
-    const quest = catalog.find(item => item.slug === input.quest)
-    const config = quest && managedBooking(quest)
-    if (!quest || !config) throw new BookingError(409, 'Bookings are not open for this quest.')
+    const available = checkout(input.quest)
+    if (!available) throw new BookingError(409, 'Bookings are not open for this quest.')
+    const { quest, config, expiresAt } = available
     if (input.quantity > config.maxPerBooking) throw new BookingError(400, 'Choose a smaller ticket quantity.')
-    const expiry = new Date(Math.min(Date.now() + holdMinutes * 60_000, Date.parse(config.startsAt)))
-    if (expiry.getTime() - Date.now() < 60_000) throw new BookingError(409, 'Bookings have closed for this quest.')
 
     const booking = await db.transaction(async sql => {
       await sql.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`${mode}:${quest.slug}`])
@@ -132,8 +145,13 @@ export function bookingService({ db, gateway, catalog, mode, siteOrigin, testEma
       )
       if (previous) {
         if (previous.quest_slug !== quest.slug || previous.quantity !== input.quantity ||
-            previous.customer_email !== input.email || previous.customer_name !== input.name) {
+            previous.customer_email !== input.email || previous.customer_name !== input.name ||
+            (previous.customer_city !== null && previous.customer_city !== input.city) ||
+            (previous.customer_phone !== null && previous.customer_phone !== input.phone)) {
           throw new BookingError(409, 'This checkout is already linked to a booking.')
+        }
+        if (previous.customer_phone === null) {
+          await sql.query('UPDATE bookings SET customer_phone = $2 WHERE id = $1', [previous.id, input.phone])
         }
         return previous
       }
@@ -144,10 +162,10 @@ export function bookingService({ db, gateway, catalog, mode, siteOrigin, testEma
       if (inventory.held + input.quantity > config.capacity) throw new BookingError(409, 'That ticket quantity is currently unavailable.')
       await sql.query('INSERT INTO customers (email, name) VALUES ($1, $2) ON CONFLICT (email) DO NOTHING', [input.email, input.name])
       const { rows: [row] } = await sql.query<Booking>(
-        `INSERT INTO bookings (id, access_hash, customer_email, customer_name, mode, quest_slug, quest_title, starts_at, venue, quantity, amount, expires_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
-        [randomUUID(), hash(input.token), input.email, input.name, mode, quest.slug, quest.title, config.startsAt,
-          formatQuestLocation(quest.location), input.quantity, config.pricePaise * input.quantity, expiry],
+        `INSERT INTO bookings (id, access_hash, customer_email, customer_name, customer_city, customer_phone, mode, quest_slug, quest_title, starts_at, venue, quantity, amount, expires_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
+        [randomUUID(), hash(input.token), input.email, input.name, input.city, input.phone, mode, quest.slug, quest.title, config.startsAt,
+          formatQuestLocation(quest.location), input.quantity, config.pricePaise * input.quantity, expiresAt],
       )
       return row
     })
@@ -234,6 +252,12 @@ export function bookingService({ db, gateway, catalog, mode, siteOrigin, testEma
 
   return {
     reserve, reconcile, sendConfirmation, refund,
+    availability(slug: string) {
+      const available = checkout(slug)
+      if (!available) return
+      const { pricePaise, maxPerBooking } = available.config
+      return { pricePaise, maxPerBooking }
+    },
     async status(token: string) {
       const row = await byToken(token)
       return row && publicBooking(row)
@@ -246,7 +270,7 @@ export function bookingService({ db, gateway, catalog, mode, siteOrigin, testEma
     },
     async adminList(offset: number) {
       const result = await db.query(
-        `SELECT b.id, b.customer_email, b.customer_name, b.quest_title, b.quantity, b.amount, b.status, b.created_at,
+        `SELECT b.id, b.customer_email, b.customer_name, b.customer_city, b.customer_phone, b.quest_title, b.quantity, b.amount, b.status, b.created_at,
           p.id AS payment_id, p.refunded_amount, b.provider_link_id, o.sent_at AS confirmation_sent_at,
           CASE WHEN o.sent_at IS NOT NULL THEN 'sent'
                WHEN o.first_attempt_at < now() - interval '23 hours' THEN 'needs follow-up'

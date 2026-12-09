@@ -30,7 +30,7 @@ export interface Quest {
   learningOutcomes: string[]
   activities: string[]
   capacity?: number
-  booking?: { pricePaise: number; startsAt: string; maxPerBooking?: number }
+  booking?: { pricePaise: number; startsAt?: string; maxPerBooking?: number }
   bookingUrl?: string
   directionsUrl?: string
   safetyNotes?: string
@@ -50,23 +50,35 @@ export function bookingLink(quest: Quest) {
   return quest.status === 'confirmed' ? httpsUrl(quest.bookingUrl) : undefined
 }
 
+const zonedDate = /(?:Z|[+-]\d\d:\d\d)$/
+
 export function managedBooking(quest: Quest) {
   if (quest.status !== 'confirmed' || !quest.booking || !quest.location.venue || !quest.capacity) return
   const { pricePaise, startsAt, maxPerBooking = quest.capacity } = quest.booking
   if (!Number.isSafeInteger(pricePaise) || pricePaise < 100 || !Number.isSafeInteger(quest.capacity) ||
       !Number.isSafeInteger(maxPerBooking) || maxPerBooking < 1 || maxPerBooking > quest.capacity ||
       !Number.isSafeInteger(pricePaise * maxPerBooking) || pricePaise * maxPerBooking > 2_147_483_647 ||
-      !/(?:Z|[+-]\d\d:\d\d)$/.test(startsAt) || !(Date.parse(startsAt) > Date.now())) return
+      !startsAt || !zonedDate.test(startsAt) || !(Date.parse(startsAt) > Date.now())) return
   return { pricePaise, startsAt, maxPerBooking, capacity: quest.capacity }
 }
 
 const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2 })
 export const formatPaise = (amount: number) => rupees.format(amount / 100)
 
+const questDateFormat = new Intl.DateTimeFormat('en-IN', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Kolkata' })
+export const formatQuestStart = (startsAt: string) => `${questDateFormat.format(new Date(startsAt))} IST`
+
 export function questPrice(quest: Quest) {
-  const booking = managedBooking(quest)
-  return booking ? formatPaise(booking.pricePaise) : quest.price
+  return quest.booking ? formatPaise(quest.booking.pricePaise) : quest.price
 }
+
+const env = import.meta.env ?? (typeof process === 'undefined' ? {} : process.env)
+const venue = env.VITE_QUEST_001_VENUE?.trim()
+const startsAt = env.VITE_QUEST_001_STARTS_AT?.trim()
+const capacity = Number(env.VITE_QUEST_001_CAPACITY)
+const pricePaise = 129_900
+const scheduled = Boolean(venue && startsAt && zonedDate.test(startsAt) && Number.isFinite(Date.parse(startsAt)) &&
+  Number.isSafeInteger(capacity) && capacity > 0 && pricePaise * capacity <= 2_147_483_647)
 
 export const quests: Quest[] = [{
   id: '001',
@@ -76,10 +88,13 @@ export const quests: Quest[] = [{
   category: 'Woodworking',
   shortDescription: 'Get hands-on with wood, try basic tools, and make something yourself.',
   fullDescription: 'A beginner-friendly introduction to woodworking and everyday tool skills. The plan is to take a simple project from raw material to something you made with your own hands.',
-  status: 'draft',
-  location: { city: 'Noida', market: 'Delhi NCR' },
+  status: scheduled ? 'confirmed' : 'draft',
+  location: { city: 'Noida', market: 'Delhi NCR', venue: scheduled ? venue : undefined },
+  date: scheduled && startsAt ? formatQuestStart(startsAt) : undefined,
   duration: 'Approx. 2 hours',
-  price: '₹1,199–₹1,499',
+  price: formatPaise(pricePaise),
+  capacity: scheduled ? capacity : undefined,
+  booking: { pricePaise, startsAt: scheduled ? startsAt : undefined },
   coverImage: {
     src: '/quest-001-woodworking.webp',
     srcSet: '/quest-001-woodworking.webp 1000w, /quest-001-woodworking-large.webp 1536w',
@@ -89,8 +104,8 @@ export const quests: Quest[] = [{
   inclusions: [],
   learningOutcomes: ['Get familiar with basic woodworking tools', 'Practise measuring and marking', 'Build confidence working with wood'],
   activities: ['Start with a guided introduction to basic tools', 'Work through a simple build at a beginner-friendly pace'],
-  bookingUrl: import.meta.env?.VITE_QUEST_001_BOOKING_URL,
+  bookingUrl: env.VITE_QUEST_001_BOOKING_URL,
 }]
 
-export const instagram = httpsUrl(import.meta.env?.VITE_INSTAGRAM_URL) ?? 'https://www.instagram.com/sidequestafterhrs?jplx=MXB2bWdmc3I5eHJreg=='
-export const contact = import.meta.env?.VITE_CONTACT_EMAIL?.trim() || 'letsdosidequest@gmail.com'
+export const instagram = httpsUrl(env.VITE_INSTAGRAM_URL) ?? 'https://www.instagram.com/sidequestafterhrs?jplx=MXB2bWdmc3I5eHJreg=='
+export const contact = env.VITE_CONTACT_EMAIL?.trim() || 'letsdosidequest@gmail.com'

@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS bookings (
   access_hash text NOT NULL UNIQUE,
   customer_email text NOT NULL REFERENCES customers (email),
   customer_name text NOT NULL,
+  customer_city text,
+  customer_phone text,
   mode text NOT NULL CHECK (mode IN ('test', 'live')),
   quest_slug text NOT NULL,
   quest_title text NOT NULL,
@@ -25,6 +27,9 @@ CREATE TABLE IF NOT EXISTS bookings (
   link_claim_until timestamptz,
   last_checked_at timestamptz
 );
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS customer_city text;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS customer_phone text;
+
 CREATE INDEX IF NOT EXISTS bookings_inventory_idx ON bookings (mode, quest_slug, status);
 CREATE INDEX IF NOT EXISTS bookings_reconcile_idx ON bookings (mode, expires_at) WHERE status = 'pending';
 

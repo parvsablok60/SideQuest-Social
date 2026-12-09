@@ -6,6 +6,8 @@ type Row = {
   id: string
   customer_name: string
   customer_email: string
+  customer_city: string | null
+  customer_phone: string | null
   quest_title: string
   quantity: number
   amount: number
@@ -64,7 +66,7 @@ export function BookingAdmin() {
       {rows.length ? <div className="booking-admin-table" role="region" aria-label="Booking records" tabIndex={0}>
         <table><thead><tr><th>Guest</th><th>Quest</th><th>Status</th><th>Payment</th><th>Confirmation</th></tr></thead>
           <tbody>{rows.map(row => <tr key={row.id}>
-            <td>{row.customer_name}<small>{row.customer_email}</small></td>
+            <td>{row.customer_name}<small>{row.customer_email}</small>{row.customer_phone && <small>{row.customer_phone}</small>}{row.customer_city && <small>{row.customer_city}</small>}</td>
             <td>{row.quest_title}<small>{row.quantity} tickets · {row.id}</small></td>
             <td>{row.status}</td>
             <td>{formatPaise(row.amount)}<small>{row.payment_id ?? row.provider_link_id}</small>
